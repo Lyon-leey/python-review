@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🐍 Python 刷题题库 · 244 题</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--accent:#38bdf8;--green:#4ade80;--amber:#fbbf24;--red:#f87171}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(160deg,#0f172a,#1e3a5f);color:var(--text);min-height:100vh}
+header{padding:28px 20px 10px;text-align:center}h1{margin:0;font-size:30px}
+.sub{color:var(--muted);margin-top:8px}
+.wrap{max-width:960px;margin:0 auto;padding:16px}
+.bar{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:14px;box-shadow:0 4px 20px rgba(0,0,0,.3)}
+progress{width:100%;height:14px;accent-color:var(--green)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button{background:#334155;color:var(--text);border:1px solid #475569;border-radius:999px;padding:7px 14px;cursor:pointer;font-size:14px}
+button:hover{border-color:var(--accent)}button.on{background:var(--accent);color:#082f49;font-weight:700}
+input[type=search]{flex:1;min-width:160px;background:#0f172a;border:1px solid #475569;border-radius:999px;color:var(--text);padding:8px 14px}
+.item{background:var(--card);border-radius:12px;padding:13px 16px;margin-bottom:9px;cursor:pointer;display:flex;gap:10px;align-items:center}
+.item:hover{outline:1px solid var(--accent)}.item .t{flex:1}
+.tag{font-size:12px;padding:2px 9px;border-radius:999px;background:#334155;white-space:nowrap}
+.入门{color:var(--green)}.进阶{color:var(--amber)}.挑战{color:var(--red)}
+.done{color:var(--green);font-weight:700}
+pre{background:#0b1220;border:1px solid #334155;border-radius:10px;padding:14px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+textarea{width:100%;min-height:180px;background:#0b1220;color:#a5f3fc;border:1px solid #334155;border-radius:10px;padding:12px;font-family:Consolas,monospace;font-size:14px}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;border-radius:10px;padding:12px 14px}
+.opt.right{background:#14532d;border-color:var(--green)}.opt.wrong{background:#7f1d1d;border-color:var(--red)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.hidden{display:none}.note{color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header><h1>🐍 Python 刷题题库</h1><div class="sub">244 题 · 入门 / 进阶 / 挑战 · 选择 / 填空 / 改错 / 程序设计 / Turtle</div></header>
+<div class="wrap">
+  <div class="bar"><div id="progText">加载中…</div><progress id="prog" value="0" max="100"></progress>
+    <div class="filters" id="diffFilters"></div>
+    <div class="filters" id="catFilters"></div>
+    <div class="filters"><input type="search" id="q" placeholder="🔍 搜索题目 / 考点…"></div>
+  </div>
+  <div id="list"></div>
+  <div id="detail" class="hidden"></div>
+</div>
+<script>
+let ALL=[],diff='全部',cat='全部',cur=null;
+const done=JSON.parse(localStorage.getItem('py-done')||'{}');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function saveDone(){localStorage.setItem('py-done',JSON.stringify(done))}
+function filters(el,vals,get,set){
+  el.innerHTML='';vals.forEach(v=>{const b=document.createElement('button');b.textContent=v;
+    if(get()===v)b.className='on';b.onclick=()=>{set(v);render()};el.appendChild(b)});
+}
+function filtered(){const kw=$('q').value.trim().toLowerCase();
+  return ALL.filter(x=>(diff==='全部'||x.difficulty===diff)&&(cat==='全部'||x.category===cat)&&
+    (!kw||(x.title+x.statement+x.topic).toLowerCase().includes(kw)))}
+function render(){
+  filters($('diffFilters'),['全部','入门','进阶','挑战'],()=>diff,v=>diff=v);
+  filters($('catFilters'),['全部','选择题','程序填空','程序改错','程序设计','Turtle 绘图'],()=>cat,v=>cat=v);
+  const n=Object.keys(done).filter(k=>done[k]).length;
+  $('progText').textContent=`✅ 已完成 ${n} / ${ALL.length}（${ALL.length?Math.round(n/ALL.length*100):0}%）`;
+  $('prog').value=ALL.length?n/ALL.length*100:0;
+  $('detail').classList.add('hidden');$('list').classList.remove('hidden');
+  $('list').innerHTML=filtered().map(x=>`<div class="item" onclick="openQ('${x.id}')">
+    <span class="tag ${x.difficulty}">${x.difficulty}</span><span class="tag">${x.category}</span>
+    <span class="t">${esc(x.title)}</span>${done[x.id]?'<span class="done">✔ 已完成</span>':''}</div>`).join('')
+    ||'<div class="bar">没有符合条件的题目</div>';
+}
+function openQ(id){cur=ALL.find(x=>x.id===id);const x=cur;
+  $('list').classList.add('hidden');const d=$('detail');d.classList.remove('hidden');
+  let h=`<div class="bar"><button onclick="render()">← 返回列表</button>
+    <h2>${esc(x.title)}</h2>
+    <span class="tag ${x.difficulty}">${x.difficulty}</span> <span class="tag">${x.category}</span> <span class="tag">${esc(x.topic)}</span>
+    <pre>${esc(x.statement)}</pre>`;
+  if(x.category==='选择题'){
+    h+=x.options.map((o,i)=>`<button class="opt" id="opt${i}" onclick="pick(${i})">${'ABCD'[i]}. ${esc(o)}</button>`).join('')
+      +`<div id="fb"></div>`;
+  }else{
+    if(x.sample_input)h+=`<p class="note">示例输入：</p><pre>${esc(x.sample_input)}</pre>`;
+    h+=`<textarea id="code">${esc(x.starter)}</textarea>
+      <div class="row"><button onclick="toggleRef()">👀 看参考答案</button>
+      <button onclick="markDone()">${done[x.id]?'取消完成标记':'✔ 标记完成'}</button></div>
+      <div id="ref" class="hidden"><p class="note">参考答案（已实际运行验证）：</p><pre>${esc(x.reference)}</pre>
+      ${x.expected_output?`<p class="note">示例输出：</p><pre>${esc(x.expected_output)}</pre>`:''}</div>`;
+  }
+  const list=filtered(),i=list.findIndex(y=>y.id===id);
+  h+=`<div class="row">${i>0?`<button onclick="openQ('${list[i-1].id}')">← 上一题</button>`:''}
+      ${i<list.length-1?`<button onclick="openQ('${list[i+1].id}')">下一题 →</button>`:''}</div></div>`;
+  d.innerHTML=h;window.scrollTo(0,0);
+}
+function pick(i){const x=cur;
+  x.options.forEach((_,j)=>$('opt'+j).className='opt'+(j===x.answer?' right':j===i?' wrong':''));
+  $('fb').innerHTML=i===x.answer?`<p class="done">🎉 答对了！</p><p class="note">${esc(x.explanation)}</p>`
+    :`<p style="color:var(--red)">❌ 答错了，正确答案是 ${'ABCD'[x.answer]}</p><p class="note">${esc(x.explanation)}</p>`;
+  if(i===x.answer){done[x.id]=true;saveDone()}
+}
+function toggleRef(){$('ref').classList.toggle('hidden')}
+function markDone(){done[cur.id]=!done[cur.id];saveDone();openQ(cur.id)}
+$('q').addEventListener('input',render);
+fetch('questions.json').then(r=>r.json()).then(d=>{ALL=d;render()})
+ .catch(()=>{$('progText').textContent='⚠️ 题库加载失败：请通过 GitHub Pages 或本地服务器打开（python -m http.server），不要直接双击文件。'});
+</script>
+</body>
+</html>
