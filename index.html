@@ -172,7 +172,10 @@ async function runCode(){
       await py.runPythonAsync('compile('+JSON.stringify(code)+',"<your code>","exec")');
     }else{
       const ns=py.toPy({__name__:'__main__'});
-      try{await py.runPythonAsync(code,{globals:ns})}finally{ns.destroy()}
+      try{
+        await py.runPythonAsync('import random;random.seed(42)');
+        await py.runPythonAsync(code,{globals:ns});
+      }finally{ns.destroy()}
     }
   }catch(e){err=e}
   status.textContent='';btn.disabled=false;
