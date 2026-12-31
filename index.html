@@ -23,6 +23,14 @@ input[type=search]{flex:1;min-width:160px;background:#0f172a;border:1px solid #4
 .done{color:var(--green);font-weight:700}
 pre{background:#0b1220;border:1px solid #334155;border-radius:10px;padding:14px;overflow:auto;white-space:pre-wrap;word-break:break-word}
 textarea{width:100%;min-height:180px;background:#0b1220;color:#a5f3fc;border:1px solid #334155;border-radius:10px;padding:12px;font-family:Consolas,monospace;font-size:14px}
+textarea.stdin{min-height:64px;color:var(--text)}
+.runbtn{background:var(--green);color:#052e16;font-weight:700;border-color:var(--green)}
+.runbtn:disabled{opacity:.55;cursor:wait}
+.lbl{display:block;margin:14px 0 6px;color:var(--muted);font-size:13px}
+#out{min-height:44px}
+.pass{color:var(--green);font-weight:700}.fail{color:var(--red);font-weight:700}
+.diff{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:640px){.diff{grid-template-columns:1fr}h1{font-size:24px}}
 .opt{display:block;width:100%;text-align:left;margin:8px 0;border-radius:10px;padding:12px 14px}
 .opt.right{background:#14532d;border-color:var(--green)}.opt.wrong{background:#7f1d1d;border-color:var(--red)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
@@ -43,6 +51,8 @@ textarea{width:100%;min-height:180px;background:#0b1220;color:#a5f3fc;border:1px
 <script>
 let ALL=[],diff='全部',cat='全部',cur=null;
 const done=JSON.parse(localStorage.getItem('py-done')||'{}');
+const codeStore=JSON.parse(localStorage.getItem('py-code')||'{}');
+function saveCode(){localStorage.setItem('py-code',JSON.stringify(codeStore))}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function saveDone(){localStorage.setItem('py-done',JSON.stringify(done))}
@@ -75,23 +85,119 @@ function openQ(id){cur=ALL.find(x=>x.id===id);const x=cur;
     h+=x.options.map((o,i)=>`<button class="opt" id="opt${i}" onclick="pick(${i})">${'ABCD'[i]}. ${esc(o)}</button>`).join('')
       +`<div id="fb"></div>`;
   }else{
+    const isTurtle=x.category==='Turtle 绘图';
     if(x.sample_input)h+=`<p class="note">示例输入：</p><pre>${esc(x.sample_input)}</pre>`;
-    h+=`<textarea id="code">${esc(x.starter)}</textarea>
-      <div class="row"><button onclick="toggleRef()">👀 看参考答案</button>
-      <button onclick="markDone()">${done[x.id]?'取消完成标记':'✔ 标记完成'}</button></div>
+    if(isTurtle)h+=`<p class="note">🐢 Turtle 在浏览器里没有图形窗口，在线只能做语法检查，看图效果请把代码复制到本地 IDLE 运行</p>`;
+    h+=`<label class="lbl" for="code">你的代码（自动保存，刷新不丢）</label>
+      <textarea id="code" spellcheck="false">${esc(codeStore[x.id]??x.starter)}</textarea>`;
+    if(!isTurtle)h+=`<label class="lbl" for="stdin">标准输入（input() 逐行从这里读，已填示例输入，可改）</label>
+      <textarea id="stdin" class="stdin" spellcheck="false">${esc(x.sample_input)}</textarea>`;
+    h+=`<div class="row"><button class="runbtn" id="runBtn" onclick="runCode()">${isTurtle?'▶ 语法检查':'▶ 运行并判题'}</button>
+      <button onclick="toggleRef()">👀 看参考答案</button>
+      <button id="markBtn" onclick="markDone()">${done[x.id]?'取消完成标记':'✔ 标记完成'}</button>
+      <button onclick="resetCode()">↺ 恢复初始代码</button></div>
+      <p class="note" id="runStatus"></p>
+      <div id="verdict"></div>
+      <label class="lbl">输出</label><pre id="out">（还没运行）</pre>
       <div id="ref" class="hidden"><p class="note">参考答案（已实际运行验证）：</p><pre>${esc(x.reference)}</pre>
-      ${x.expected_output?`<p class="note">示例输出：</p><pre>${esc(x.expected_output)}</pre>`:''}</div>`;
+      ${x.expected_output&&!isTurtle?`<p class="note">示例输出：</p><pre>${esc(x.expected_output)}</pre>`:''}</div>`;
   }
   const list=filtered(),i=list.findIndex(y=>y.id===id);
   h+=`<div class="row">${i>0?`<button onclick="openQ('${list[i-1].id}')">← 上一题</button>`:''}
       ${i<list.length-1?`<button onclick="openQ('${list[i+1].id}')">下一题 →</button>`:''}</div></div>`;
   d.innerHTML=h;window.scrollTo(0,0);
+  const ta=$('code');
+  if(ta){
+    ta.addEventListener('input',()=>{codeStore[x.id]=ta.value;saveCode()});
+    ta.addEventListener('keydown',e=>{
+      if(e.key!=='Tab')return;e.preventDefault();
+      const s=ta.selectionStart,en=ta.selectionEnd;
+      if(e.shiftKey){
+        const ls=ta.value.lastIndexOf('\n',s-1)+1;
+        const cut=ta.value.slice(ls,ls+4).match(/^ {1,4}/)?.[0].length||0;
+        if(cut){ta.setRangeText('',ls,ls+cut,'end');ta.selectionStart=ta.selectionEnd=Math.max(ls,s-cut)}
+      }else ta.setRangeText('    ',s,en,'end');
+      codeStore[x.id]=ta.value;saveCode();
+    });
+  }
 }
 function pick(i){const x=cur;
   x.options.forEach((_,j)=>$('opt'+j).className='opt'+(j===x.answer?' right':j===i?' wrong':''));
   $('fb').innerHTML=i===x.answer?`<p class="done">🎉 答对了！</p><p class="note">${esc(x.explanation)}</p>`
     :`<p style="color:var(--red)">❌ 答错了，正确答案是 ${'ABCD'[x.answer]}</p><p class="note">${esc(x.explanation)}</p>`;
   if(i===x.answer){done[x.id]=true;saveDone()}
+}
+function resetCode(){delete codeStore[cur.id];saveCode();openQ(cur.id)}
+const PYODIDE_URL='https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+let pyodidePromise=null;
+function loadPyodideOnce(){
+  if(!pyodidePromise){
+    pyodidePromise=new Promise((resolve,reject)=>{
+      const s=document.createElement('script');
+      s.src=PYODIDE_URL+'pyodide.js';
+      s.onload=()=>loadPyodide({indexURL:PYODIDE_URL}).then(resolve,reject);
+      s.onerror=()=>reject(new Error('Pyodide 脚本下载失败'));
+      document.head.appendChild(s);
+    }).catch(e=>{pyodidePromise=null;throw e});
+  }
+  return pyodidePromise;
+}
+const normOut=s=>String(s).replace(/\r\n/g,'\n').split('\n').map(l=>l.replace(/\s+$/,'')).join('\n').trim();
+async function runCode(){
+  const x=cur,btn=$('runBtn'),status=$('runStatus'),out=$('out'),verdict=$('verdict');
+  const code=$('code').value;
+  codeStore[x.id]=code;saveCode();
+  btn.disabled=true;verdict.innerHTML='';out.textContent='';
+  status.textContent='⏳ 正在加载 Python 运行环境（首次约需下载几 MB，稍等）…';
+  let py;
+  try{py=await loadPyodideOnce()}
+  catch(e){
+    status.textContent='';
+    out.textContent='❌ Python 运行环境加载失败：'+e.message+'\n请检查网络后重试，或把代码复制到本地 IDLE 运行';
+    btn.disabled=false;return;
+  }
+  const isTurtle=x.category==='Turtle 绘图';
+  status.textContent=isTurtle?'⏳ 语法检查中…':'⏳ 运行中…';
+  let stdout='',stderr='';
+  const dec=new TextDecoder();
+  py.setStdout({write:b=>{stdout+=dec.decode(b);return b.length}});
+  py.setStderr({write:b=>{stderr+=dec.decode(b);return b.length}});
+  const stdinText=$('stdin')?$('stdin').value:'';
+  const lines=stdinText===''?[]:stdinText.replace(/\n$/,'').split('\n');
+  let li=0;
+  py.setStdin({stdin:()=>li<lines.length?lines[li++]+'\n':null});
+  let err=null;
+  try{
+    if(isTurtle){
+      await py.runPythonAsync('compile('+JSON.stringify(code)+',"<your code>","exec")');
+    }else{
+      const ns=py.toPy({__name__:'__main__'});
+      try{await py.runPythonAsync(code,{globals:ns})}finally{ns.destroy()}
+    }
+  }catch(e){err=e}
+  status.textContent='';btn.disabled=false;
+  if(err){
+    out.textContent=(stdout?stdout+'\n':'')+'❌ '+(isTurtle?'语法错误':'运行出错')+'：\n'+String(err.message||err).trim();
+    if(stderr&&!String(err.message||'').includes(stderr.trim()))out.textContent+='\n'+stderr.trim();
+    return;
+  }
+  if(isTurtle){
+    out.textContent='✅ 语法检查通过，没有语法错误\n图形效果请复制到本地 IDLE 运行查看，确认画对了再点「标记完成」';
+    return;
+  }
+  out.textContent=stdout||'（程序没有输出）';
+  if(stderr)out.textContent+='\n⚠️ stderr：\n'+stderr;
+  if(x.expected_output){
+    if(normOut(stdout)===normOut(x.expected_output)){
+      verdict.innerHTML='<p class="pass">🎉 输出正确，通过！已自动标记完成</p>';
+      done[x.id]=true;saveDone();
+      const mb=$('markBtn');if(mb)mb.textContent='取消完成标记';
+    }else{
+      verdict.innerHTML=`<p class="fail">❌ 输出和期望不一致，再检查一下</p>
+        <div class="diff"><div><p class="note">期望输出</p><pre>${esc(x.expected_output)}</pre></div>
+        <div><p class="note">你的输出</p><pre>${esc(stdout||'（无输出）')}</pre></div></div>`;
+    }
+  }
 }
 function toggleRef(){$('ref').classList.toggle('hidden')}
 function markDone(){done[cur.id]=!done[cur.id];saveDone();openQ(cur.id)}
